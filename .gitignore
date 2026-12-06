@@ -1,0 +1,9 @@
+.env
+node_modules/
+dist/
+*.log
+.idea/
+target/
+*.iml
+
+backup*.sql

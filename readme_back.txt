@@ -1,0 +1,1 @@
+Backend: Java 21, Spring Boot, Maven, Spring JDBC, MySQL 8.4, JWT, Spring WebSocket. Откройте back/pom.xml в IntelliJ IDEA. Запуск из корня: docker compose up --build -d. API: localhost:3001/api. Инструкции: README.md, docs/API.md.

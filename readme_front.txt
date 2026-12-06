@@ -1,0 +1,1 @@
+Frontend: React 19 SPA, Vite 7, MapLibre, Nginx. Откройте front в WebStorm. Node.js 22.12+; npm install, npm test, npm run dev. Сайт localhost:3000, API и WebSocket проксируются на Java. Docker: из корня docker compose up --build -d. Интерфейс RU/BE/EN/ZH, конвертер BYN/RUB/USD/EUR/CNY. Инструкции: README.md.

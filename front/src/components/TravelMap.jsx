@@ -1,0 +1,11 @@
+import {useEffect,useRef} from 'react';
+import maplibregl from 'maplibre-gl';
+const regions={'Europe':[15,50],'Asia':[90,35],'Africa':[20,4],'North America':[-100,45],'South America':[-60,-15],'Oceania':[135,-25]};
+export default function TravelMap({places=[],selected=[],geometry,continent,onSelect,globe=false}){
+ const div=useRef(null),map=useRef(null),markers=useRef([]),callback=useRef(onSelect);callback.current=onSelect;
+ useEffect(()=>{const m=new maplibregl.Map({container:div.current,style:{version:8,projection:{type:globe?'globe':'mercator'},sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},layers:[{id:'osm',type:'raster',source:'osm'}]},center:[15,30],zoom:globe?1:3});map.current=m;m.addControl(new maplibregl.NavigationControl());return()=>{markers.current.forEach(x=>x.remove());m.remove();map.current=null;};},[globe]);
+ useEffect(()=>{const m=map.current;if(!m)return;markers.current.forEach(x=>x.remove());markers.current=places.map(p=>{const el=document.createElement('button');el.className='pin'+(selected.includes(p.attraction_id)?' chosen':'');el.textContent=p.category==='HOTEL'?'▣':'●';el.title=p.title;el.onclick=()=>callback.current?.(p);return new maplibregl.Marker({element:el}).setLngLat([p.longitude,p.latitude]).addTo(m);});},[places,selected,globe]);
+ useEffect(()=>{if(continent&&regions[continent])map.current?.flyTo({center:regions[continent],zoom:3});},[continent,globe]);
+ useEffect(()=>{const m=map.current;if(!m)return;const draw=()=>{if(m.getLayer('trip-line'))m.removeLayer('trip-line');if(m.getSource('trip-line'))m.removeSource('trip-line');if(geometry){m.addSource('trip-line',{type:'geojson',data:{type:'Feature',properties:{},geometry}});m.addLayer({id:'trip-line',type:'line',source:'trip-line',paint:{'line-color':'#176b55','line-width':5}});const bounds=new maplibregl.LngLatBounds();geometry.coordinates.forEach(c=>bounds.extend(c));m.fitBounds(bounds,{padding:50,maxZoom:14});}};if(m.isStyleLoaded())draw();else m.once('load',draw);return()=>m.off('load',draw);},[geometry,globe]);
+ return <div className="map" ref={div}/>;
+}
