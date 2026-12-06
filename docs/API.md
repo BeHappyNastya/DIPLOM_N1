@@ -58,3 +58,35 @@ erDiagram
 ## Хранение данных (схема v0.3, сохранена в v0.4)
 
 MySQL 8.4, InnoDB, `utf8mb4`. Таблицы создаёт Spring при запуске. Все идентификаторы и названия полей REST сохранены. Генерируемые ключи — `AUTO_INCREMENT` и JDBC generated keys. Отзывы и избранное используют `ON DUPLICATE KEY UPDATE`. Внешние ключи объявлены явно; комментарии и точки маршрута удаляются каскадно. Часовой пояс соединения и БД — UTC.
+
+## Дополнения v0.5 (приоритет над старыми описаниями)
+
+- `PATCH /api/auth/me`: `first_name`, `email`, `current_password`, `new_password`, `confirm_password`, `allow_messages`, `allow_marketing`. Текущий пароль нужен для смены почты или пароля. Пароль никогда не возвращается. Старый JWT остаётся действующим до истечения срока; полноценный отзыв всех сессий не реализован.
+- `PUT /api/profile/avatar`: `{ "photo": "data:image/jpeg;base64,..." }` либо null для удаления. JPEG/PNG ≤ 1 MiB, размеры ≤ 2000×2000; сервер декодирует и повторно кодирует JPEG, один аватар на пользователя. Требуется JWT.
+- `GET /api/profile/extras`: avatars, companions, reviews, notifications (входящие сообщения). `POST /api/profile/companions` `{name,notes}` и `DELETE /api/profile/companions/{id}`. Все данные доступны только владельцу.
+- `POST /api/places/{id}/reviews` принимает rating, review_text, visited (YYYY-MM-DD), photo (data URL, optional). Старые клиенты без даты поддерживаются. Повторный отзыв пользователя на тот же объект: 409, не обновляет оценку. GET reviews дополнен visited и photo. DELETE удаляет отзыв владельца с деталями и комментариями; после удаления возможна новая публикация.
+- `POST /api/routes` и `PUT /api/routes/{id}` сохраняют обычные title, transport, points и новый необязательный объект plan. Для совместимости поле transport — car/foot/bike; для смешанных переездов авторитетным является `plan.legs`.
+
+```json
+{
+  "title":"Минск – Мир", "transport":"car",
+  "points":[{"attraction_id":1,"day_number":1},{"attraction_id":2,"day_number":1}],
+  "plan":{"start":"2026-12-10","currency":"BYN","notes":"Пример",
+  "stays":[{"days":0,"hours":2},{"days":0,"hours":3}],
+  "legs":[{"mode":"car","minutes":60,"km":100,"consumption":8,"fuelPrice":2,"ticket":"TEST","ticketPrice":5,"confirmed":false,"stationFrom":"","stationTo":""}]}
+}
+```
+
+ID и метрики в примере условные. Java проверяет план и пересчитывает fuel, fuelCost, ticketCost, cost, minutes, km, finalArrival. `GET /api/routes` возвращает plan (JSON строка, которую React разбирает, или JSON объект в зависимости от драйвера). `POST /api/routes/calculate` по-прежнему выполняет запрос OSRM только для car, foot, bike. Для plane, rail, water UI использует вручную подтверждённые пользователем параметры, не утверждает наличие расписания. 
+
+### Новые таблицы
+
+| Таблица | Связь | Данные |
+|---|---|---|
+| user_avatars | users 1:0..1 | фото |
+| review_details | reviews 1:0..1 | дата посещения, фото |
+| route_details | routes 1:0..1 | план JSON |
+| companions | users 1:N | имя и заметка |
+| catalog_seed | attractions 1:N | ключ импортированной стартовой записи |
+
+Таблицы добавляются без удаления старых. Сохранение маршрута и отзыва выполняется в транзакции. 

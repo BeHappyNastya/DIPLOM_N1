@@ -28,6 +28,17 @@ public class AuthService {
     Map<String,Object> tokens(int id){return Map.of("accessToken",token(id,"access",900),"refreshToken",token(id,"refresh",604800));}
     Map<String,Object> register(Map<String,Object> b){String name=text(b.get("first_name"),100),email=text(b.get("email"),254).toLowerCase(Locale.ROOT);if(!(b.get("password") instanceof String p)||p.length()<10||p.length()>128||!p.matches("(?s).*\\p{L}.*")||!p.matches("(?s).*\\d.*")||!p.equals(b.get("confirmPassword"))||!Boolean.TRUE.equals(b.get("terms"))||!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw bad("Проверьте почту, пароль и согласие с условиями");
         int id=insertId(db,"INSERT INTO users(role_id,first_name,email,password_hash,allow_messages,allow_marketing) VALUES(1,?,?,?,?,?)",name,email,"pbkdf2:"+encoder.encode(p),Boolean.TRUE.equals(b.get("allow_messages")),Boolean.TRUE.equals(b.get("allow_marketing")));return tokens(id);}
+    void changeProfile(int id,Map<String,Object> b){
+        String name=text(b.get("first_name"),100);var old=first(db.queryForList("SELECT email,password_hash FROM users WHERE user_id=?",id));
+        String email=b.containsKey("email")?text(b.get("email"),254).toLowerCase(Locale.ROOT):String.valueOf(old.get("email"));
+        if(!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw bad("Некорректная почта");
+        String next=String.valueOf(b.getOrDefault("new_password","")),hash=String.valueOf(old.get("password_hash"));
+        if(!email.equals(old.get("email"))||!next.isEmpty()){
+            if(!matches(String.valueOf(b.getOrDefault("current_password","")),hash))throw bad("Неверный текущий пароль");
+            if(!next.isEmpty()){if(next.length()<10||next.length()>128||!next.matches("(?s).*\\p{L}.*")||!next.matches("(?s).*\\d.*")||!next.equals(b.get("confirm_password")))throw bad("Проверьте новый пароль");hash="pbkdf2:"+encoder.encode(next);}
+        }
+        db.update("UPDATE users SET first_name=?,email=?,password_hash=?,allow_messages=?,allow_marketing=? WHERE user_id=?",name,email,hash,flag(b.get("allow_messages")),flag(b.get("allow_marketing")),id);
+    }
     boolean matches(String p,String hash){try{if(hash.startsWith("pbkdf2:"))return encoder.matches(p,hash.substring(7));String[] a=hash.split(":");if(a.length!=2)return false;byte[] result=SCrypt.generate(p.getBytes(StandardCharsets.UTF_8),a[0].getBytes(StandardCharsets.UTF_8),16384,8,1,64);return MessageDigest.isEqual(result,HexFormat.of().parseHex(a[1]));}catch(Exception e){return false;}}
     Map<String,Object> login(Map<String,Object> b){String email=text(b.get("email"),254).toLowerCase(Locale.ROOT);if(!(b.get("password") instanceof String p)||p.length()>128)throw unauthorized();var rows=db.queryForList("SELECT * FROM users WHERE email=?",email);if(rows.isEmpty())throw unauthorized();var u=rows.getFirst();String hash=(String)u.get("password_hash");if(!"ACTIVE".equals(u.get("status"))||!matches(p,hash))throw unauthorized();if(!hash.startsWith("pbkdf2:"))db.update("UPDATE users SET password_hash=? WHERE user_id=? AND password_hash=?","pbkdf2:"+encoder.encode(p),uid(u),hash);return tokens(uid(u));}
 }
@@ -39,5 +50,5 @@ class AuthController {
     @PostMapping("/login") Object login(@RequestBody Map<String,Object> b){return auth.login(b);}
     @PostMapping("/refresh") Object refresh(@RequestBody Map<String,Object> b){return auth.tokens(uid(auth.verify(String.valueOf(b.get("refreshToken")),"refresh")));}
     @GetMapping("/me") Object me(@RequestHeader(value="Authorization",required=false) String a){return auth.current(a);}
-    @PatchMapping("/me") Object update(@RequestHeader(value="Authorization",required=false) String a,@RequestBody Map<String,Object> b){int id=uid(auth.current(a));db.update("UPDATE users SET first_name=?,allow_messages=?,allow_marketing=? WHERE user_id=?",text(b.get("first_name"),100),flag(b.get("allow_messages")),flag(b.get("allow_marketing")),id);return auth.user(id);}
+    @PatchMapping("/me") Object update(@RequestHeader(value="Authorization",required=false) String a,@RequestBody Map<String,Object> b){int id=uid(auth.current(a));auth.changeProfile(id,b);return auth.user(id);}
 }

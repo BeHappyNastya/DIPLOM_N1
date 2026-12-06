@@ -36,6 +36,7 @@ public class Application implements WebMvcConfigurer {
                     }
                 });
             }
+            new TransactionTemplate(new DataSourceTransactionManager(ds)).executeWithoutResult(status->{try{SeedV05.apply(db,json);}catch(Exception e){throw new IllegalStateException(e);}});
             return ds;
         }catch(Exception e){ds.close();throw new IllegalStateException("MySQL startup failed: check database, credentials and logs",e);}
     }

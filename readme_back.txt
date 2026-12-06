@@ -1,1 +1,1 @@
-Backend: Java 21, Spring Boot, Maven, Spring JDBC, MySQL 8.4, JWT, Spring WebSocket. Откройте back/pom.xml в IntelliJ IDEA. Запуск из корня: docker compose up --build -d. API: localhost:3001/api. Инструкции: README.md, docs/API.md.
+Java 21 / Spring Boot / MySQL 8.4. Открыть back в IntelliJ IDEA, Maven reload. Запуск из корня: docker compose up --build -d back. Существующий .env и том MySQL сохранять. Миграция добавляет пять таблиц. Подробности: README.md, docs/API.md. Импорт отелей и ресторанов: bash scripts/import-hospitality.sh.

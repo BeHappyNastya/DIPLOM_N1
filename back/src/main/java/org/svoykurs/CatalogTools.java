@@ -13,14 +13,14 @@ import java.util.regex.Pattern;
 /** Explicit local operator commands; no public administrative endpoint. */
 final class CatalogTools {
     static boolean run(String[] args) throws Exception {
-        if(args.length==0||!List.of("make-admin","import-catalog").contains(args[0]))return false;
+        if(args.length==0||!List.of("make-admin","import-catalog","import-hospitality").contains(args[0]))return false;
         String url=Application.jdbcUrl();
         Class.forName("com.mysql.cj.jdbc.Driver");
         try(var c=DriverManager.getConnection(url,Application.dbUser(),Application.env("DB_PASSWORD",""))){
             if(args[0].equals("make-admin")){
                 if(args.length!=2)throw new IllegalArgumentException("Usage: make-admin EMAIL");
                 try(var p=c.prepareStatement("UPDATE users SET role_id=3 WHERE email=? AND status='ACTIVE'")){p.setString(1,args[1].toLowerCase(Locale.ROOT));System.out.println("Updated accounts: "+p.executeUpdate());}
-            }else importCatalog(c);
+            }else if(args[0].equals("import-hospitality")) HospitalityImport.run(c); else importCatalog(c);
         }
         return true;
     }
